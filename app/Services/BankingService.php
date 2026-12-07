@@ -132,7 +132,7 @@ final class BankingService
         return $this->createExternalRequest($userId, $account, $asset, $amount, $destination, $idempotencyToken, 'withdrawal', $remark);
     }
 
-    private function prepareBankTransfer(string $userId, string $assetCode, string $amount, array $destination, string $remark, string $route): array
+    private function prepareBankTransfer(string $userId, string $assetCode, string $amount, array $destination, string $remark, string $route, string $purpose = 'transfer'): array
     {
         if (!Features::enabled($this->database, Features::BANK_TRANSFERS)) {
             throw new \RuntimeException('Bank transfers are not available on this account yet.');
@@ -145,7 +145,11 @@ final class BankingService
             throw new \RuntimeException('Bank transfers require a fiat currency account.');
         }
 
-        $clean = $this->cleanBankDestination($destination, $route);
+        // Bills and saved beneficiaries always need a country. A domestic
+        // customer transfer may omit it when the customer's KYC country is
+        // missing or malformed, because the beneficiary country is not part of
+        // the domestic route.
+        $clean = $this->cleanBankDestination($destination, $route, $purpose !== 'transfer');
         return ['account' => $account, 'asset' => $asset, 'destination' => $clean, 'remark' => $this->cleanText($remark, 500)];
     }
 
@@ -153,25 +157,10 @@ final class BankingService
      * Validates and normalises beneficiary banking details. Shared by transfers,
      * bill payments, and saved beneficiaries so every route applies the same rules.
      */
-    public function cleanBankDestination(array $destination, string $route): array
+    public function cleanBankDestination(array $destination, string $route, bool $requireCountry = true): array
     {
         $beneficiaryName = $this->cleanText((string) ($destination['beneficiary_name'] ?? ''), 160);
         $bankName = $this->cleanText((string) ($destination['bank_name'] ?? ''), 160);
-        $country = $this->compact((string) ($destination['country_code'] ?? ''));
-        if ($beneficiaryName === '' || $bankName === '' || $country === '') {
-            throw new \RuntimeException('Complete the beneficiary country, name, and bank.');
-        }
-        if (!preg_match('/^[A-Z]{2}$/', $country)) {
-            throw new \RuntimeException('Choose a valid two-letter beneficiary country.');
-        }
-        // The country catalog comes from PHP's intl extension. When that extension
-        // is unavailable the catalog is empty, so accept any two-letter country
-        // code instead of blocking every beneficiary.
-        $catalog = \function_exists('wayfairs_countries') ? \wayfairs_countries() : [];
-        if ($catalog !== [] && !array_key_exists($country, $catalog)) {
-            throw new \RuntimeException('Choose a recognized beneficiary country.');
-        }
-
         $iban = $this->compact((string) ($destination['iban'] ?? ''));
         $accountNumber = $this->compactAccount((string) ($destination['account_number'] ?? ''));
         $route = strtolower(trim($route));
@@ -184,6 +173,29 @@ final class BankingService
             $route = 'local';
         } elseif ($route === 'local' && $accountNumber === '' && $iban !== '') {
             $route = 'iban';
+        }
+
+        // The country catalog comes from PHP's intl extension. When that extension
+        // is unavailable the catalog is empty, so accept any two-letter country
+        // code instead of blocking every beneficiary.
+        $catalog = \function_exists('wayfairs_countries') ? \wayfairs_countries() : [];
+        $country = $this->compact((string) ($destination['country_code'] ?? ''));
+        $domestic = $route === 'local' && !$requireCountry;
+        if ($country !== '') {
+            $valid = preg_match('/^[A-Z]{2}$/', $country) === 1
+                && ($catalog === [] || array_key_exists($country, $catalog));
+            if (!$valid) {
+                if ($domestic) {
+                    // A missing or malformed KYC country must not stop a
+                    // domestic transfer. Never invent a country.
+                    $country = '';
+                } else {
+                    throw new \RuntimeException('Choose a valid two-letter beneficiary country.');
+                }
+            }
+        }
+        if ($beneficiaryName === '' || $bankName === '' || ($country === '' && !$domestic)) {
+            throw new \RuntimeException('Complete the beneficiary country, name, and bank.');
         }
 
         $clean = [
@@ -233,9 +245,9 @@ final class BankingService
         return $clean;
     }
 
-    public function previewBankTransfer(string $userId, string $assetCode, string $amount, array $destination, string $remark = '', string $route = ''): array
+    public function previewBankTransfer(string $userId, string $assetCode, string $amount, array $destination, string $remark = '', string $route = '', string $purpose = 'transfer'): array
     {
-        $prepared = $this->prepareBankTransfer($userId, $assetCode, $amount, $destination, $remark, $route);
+        $prepared = $this->prepareBankTransfer($userId, $assetCode, $amount, $destination, $remark, $route, $purpose);
         $account = $prepared['account'];
         $asset = $prepared['asset'];
         $amountMinor = $this->positiveAmount($amount, (int) $asset['scale']);
@@ -262,7 +274,7 @@ final class BankingService
 
     public function submitBankTransfer(string $userId, string $assetCode, string $amount, array $destination, string $idempotencyToken, string $remark = '', string $route = '', string $purpose = 'transfer'): array
     {
-        $prepared = $this->prepareBankTransfer($userId, $assetCode, $amount, $destination, $remark, $route);
+        $prepared = $this->prepareBankTransfer($userId, $assetCode, $amount, $destination, $remark, $route, $purpose);
         return $this->createExternalRequest($userId, $prepared['account'], $prepared['asset'], $amount, $prepared['destination'], $idempotencyToken, 'bank_transfer', $prepared['remark'], $purpose);
     }
 

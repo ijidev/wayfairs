@@ -12,7 +12,7 @@ $countries = wayfairs_countries();
 // customer's own verified country. It is never asked for on the form.
 $kycProfile = is_array($kyc ?? null) ? $kyc : [];
 $customerCountry = strtoupper(trim((string) ($kycProfile['country_code'] ?? '')));
-$customerCountryName = $customerCountry !== '' ? ($countries[$customerCountry] ?? $customerCountry) : '';
+$customerCountryName = $customerCountry !== '' ? ($countries[$customerCountry] ?? '') : '';
 $old = is_array($old ?? null) ? $old : [];
 $oldValue = static fn (string $key, string $default = ''): string => (string) ($old[$key] ?? $default);
 $route = $oldValue('transfer_route', 'iban') === 'local' ? 'local' : 'iban';
@@ -79,7 +79,7 @@ if (!array_key_exists($activePanel, $panels)) {
             <input type="radio" name="transfer_route" value="local" <?= $route === 'local' ? 'checked' : '' ?> <?= $disabled ?> />
             <span class="route-body">
               <span class="route-icon"><?= wayfairs_icon('building') ?></span>
-              <span class="route-copy"><strong>Local account number</strong><small>A domestic account number. The country defaults to your account country<?= $customerCountryName !== '' ? ' (' . e($customerCountryName) . ')' : '' ?>.</small></span>
+              <span class="route-copy"><strong>Local account number</strong><small>A domestic account number.<?= $customerCountryName !== '' ? ' The country defaults to your account country (' . e($customerCountryName) . ').' : '' ?></small></span>
             </span>
           </label>
         </fieldset>

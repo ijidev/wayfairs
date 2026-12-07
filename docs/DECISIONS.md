@@ -397,3 +397,24 @@ Date: 2026-12-07
 - Existing saved and admin-published beneficiaries keep their stored route and
   details. A local beneficiary that previously carried a routing code still
   resolves; the transfer form simply no longer asks for or sends it.
+
+## WDR-029 — A domestic transfer never fails on a missing customer country
+
+Date: 2026-12-07
+
+- Local transfers were failing review with "Choose a valid two-letter
+  beneficiary country." when an older KYC profile held a country name (`USA`,
+  `United States`) or nothing at all. The country came from that profile, not
+  from the form, so the customer had no field to correct.
+- Country validation is now purpose-aware. Bills and saved beneficiaries still
+  require a recognised two-letter country. A domestic customer transfer treats
+  the country as optional: when the stored value is missing or malformed it is
+  omitted and the transfer proceeds, and it is never invented or guessed.
+- Where KYC holds an exact country name, the transfer route maps it back to its
+  ISO code (`United States` becomes `US`), so the review still shows the right
+  country. Any other malformed value is dropped for the local route only.
+- The review page hides the Country row when no country was resolved instead of
+  showing an empty value.
+- KYC submission now rejects anything that is not a recognised two-letter
+  country, and the KYC form asks with a country selector instead of a free-text
+  code field. This stops new bad values while existing profiles keep working.

@@ -114,7 +114,7 @@ $check('local transfer form asks only for account number, account name, bank nam
 $check('local transfer country is not asked for on the form', substr_count($transferView, 'data-route-only="iban"') === 3 && str_contains($transferView, 'defaults to your account country'));
 $check('international transfer labels its identifier as Account Number', str_contains($transferView, 'Account Number <span class="field-hint">Account number or IBAN</span><input class="uppercase-input" name="iban"'));
 $routesSource = (string) file_get_contents($projectRoot . '/app/routes.php');
-$check('local transfer country is taken from the customer profile server-side', str_contains($routesSource, "SELECT country_code FROM kyc_profiles WHERE user_id = ?") && str_contains($routesSource, "\$input['country_code'] = strtoupper"));
+$check('local transfer country is taken from the customer profile server-side', str_contains($routesSource, "SELECT country_code FROM kyc_profiles WHERE user_id = ?") && str_contains($routesSource, "\$input['country_code'] = \$country"));
 $check('local transfer ignores international-only fields server-side', str_contains($routesSource, "\$input['routing_code'] = ''") && str_contains($routesSource, "\$input['bank_address'] = ''"));
 
 $database = new Database(['driver' => 'sqlite', 'path' => $directory . '/test.sqlite']);
@@ -272,6 +272,13 @@ $check('deletion cannot be repeated', $expectThrows(static fn () => $deleteWith(
 $check('delete result keeps the safe audit summary', $deleteResult['email_before'] === 'delete-me@test.local' && $deleteResult['account_count'] === 0);
 
 $check('KYC gates deposits before approval', $expectThrows(static fn () => $banking->submitDeposit((string) $alice['id'], 'EUR', '1000', 'ref', 'x'), 'verification'));
+
+$kycCountryUser = $register('kyc-country@test.local');
+$kycCountryInput = ['date_of_birth' => '1990-01-01', 'address_line1' => '1 Test Road', 'city' => 'Lagos', 'region' => 'LA', 'postal_code' => '100001', 'id_type' => 'passport', 'id_last4' => '1234'];
+$check('KYC refuses a malformed country code', $expectThrows(static fn () => $kyc->submit((string) $kycCountryUser['id'], $kycCountryInput + ['country_code' => 'USA']), 'two-letter country'));
+$check('KYC refuses an unknown country code', $expectThrows(static fn () => $kyc->submit((string) $kycCountryUser['id'], $kycCountryInput + ['country_code' => 'ZZ']), 'two-letter country'));
+$kycViewSource = (string) file_get_contents($projectRoot . '/app/Views/user/kyc.php');
+$check('KYC form uses a country selector', str_contains($kycViewSource, '<select name="country_code"'));
 
 foreach ([$alice, $bob] as $person) {
     $kyc->submit((string) $person['id'], ['date_of_birth' => '1990-01-01', 'country_code' => 'NG', 'address_line1' => '1 Test Road', 'city' => 'Lagos', 'region' => 'LA', 'postal_code' => '100001', 'id_type' => 'passport', 'id_last4' => '1234']);
@@ -448,6 +455,15 @@ $check('bank transfer requires beneficiary banking details', $expectThrows(stati
 $usInternational = $banking->cleanBankDestination(['country_code' => 'US', 'beneficiary_name' => 'US Beneficiary', 'bank_name' => 'US Bank', 'iban' => '1234-5678-9012'], 'iban');
 $check('international transfer accepts a US account number without IBAN rules', ($usInternational['iban'] ?? '') === '123456789012');
 $check('international transfer still requires an account identifier', $expectThrows(static fn () => $banking->cleanBankDestination(['country_code' => 'US', 'beneficiary_name' => 'No Account', 'bank_name' => 'US Bank'], 'iban'), 'account number'));
+// A domestic transfer must not fail because an older KYC profile holds a
+// malformed country. Bills and international payments still require one.
+$domesticUnknown = $banking->cleanBankDestination(['country_code' => 'USA', 'beneficiary_name' => 'Local Payee', 'bank_name' => 'Local Bank', 'account_number' => '12345678'], 'local', false);
+$check('domestic transfer tolerates a malformed customer country', ($domesticUnknown['country_code'] ?? 'x') === '');
+$check('international transfer still rejects a malformed country', $expectThrows(static fn () => $banking->cleanBankDestination(['country_code' => 'USA', 'beneficiary_name' => 'Payee', 'bank_name' => 'Bank', 'iban' => '1234567890'], 'iban'), 'two-letter beneficiary country'));
+$check('bill payment still requires a biller country', $expectThrows(static fn () => $banking->cleanBankDestination(['beneficiary_name' => 'Biller', 'bank_name' => 'Bank', 'account_number' => '12345678'], 'local'), 'beneficiary country'));
+$domesticPreview = $banking->previewBankTransfer((string) $alice['id'], 'EUR', '1.00', ['country_code' => 'USA', 'beneficiary_name' => 'Domestic Preview', 'bank_name' => 'Test Bank', 'account_number' => '99887766'], '', 'local', 'transfer');
+$check('domestic review preview works without a valid customer country', ($domesticPreview['destination']['country_code'] ?? null) === '');
+$check('bill review preview still requires a biller country', $expectThrows(static fn () => $banking->previewBankTransfer((string) $alice['id'], 'EUR', '1.00', ['beneficiary_name' => 'Biller', 'bank_name' => 'Test Bank', 'account_number' => '99887766'], '', 'local', 'bill'), 'beneficiary country'));
 $bankTransfer = $banking->submitBankTransfer((string) $alice['id'], 'EUR', '1000.00', [
     'country_code' => 'NG',
     'beneficiary_name' => 'Test Beneficiary',

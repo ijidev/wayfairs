@@ -362,7 +362,19 @@ return function (Router $router, Database $database): void {
         // stale or crafted request cannot store them.
         if ($kind === 'transfer' && ($input['transfer_route'] ?? '') === 'local') {
             $profile = $database->fetchOne('SELECT country_code FROM kyc_profiles WHERE user_id = ?', [$userId]);
-            $input['country_code'] = strtoupper(trim((string) ($profile['country_code'] ?? '')));
+            $country = strtoupper(trim((string) ($profile['country_code'] ?? '')));
+            if ($country !== '' && !preg_match('/^[A-Z]{2}$/', $country)) {
+                // Older profiles may hold a country name instead of a code.
+                // Map an exact name back to its code; never guess a code.
+                $needle = strtolower((string) preg_replace('/[^a-z]/i', '', $country));
+                foreach (wayfairs_countries() as $code => $name) {
+                    if (strtolower((string) preg_replace('/[^a-z]/i', '', $name)) === $needle) {
+                        $country = $code;
+                        break;
+                    }
+                }
+            }
+            $input['country_code'] = $country;
             $input['routing_code'] = '';
             $input['swift_bic'] = '';
             $input['beneficiary_address'] = '';
@@ -398,7 +410,7 @@ return function (Router $router, Database $database): void {
         Draft::put('form.' . $kind, $input);
         try {
             [$destination, $remark] = $movementDestination($input, $kind);
-            $banking->previewBankTransfer((string) $user['id'], $input['asset_code'] ?: 'USD', $input['amount'], $destination, $remark, $input['transfer_route']);
+            $banking->previewBankTransfer((string) $user['id'], $input['asset_code'] ?: 'USD', $input['amount'], $destination, $remark, $input['transfer_route'], $kind);
             Draft::put('review.' . $kind, $input + ['idem' => Security::token(16)]);
             Response::redirect($kind === 'bill' ? '/bills/review' : '/transfer/review');
         } catch (RuntimeException | InvalidArgumentException $error) {
@@ -421,7 +433,7 @@ return function (Router $router, Database $database): void {
         }
         try {
             [$destination, $remark] = $movementDestination($input, $kind);
-            $preview = $banking->previewBankTransfer((string) $user['id'], $input['asset_code'] ?: 'USD', $input['amount'], $destination, $remark, $input['transfer_route']);
+            $preview = $banking->previewBankTransfer((string) $user['id'], $input['asset_code'] ?: 'USD', $input['amount'], $destination, $remark, $input['transfer_route'], $kind);
         } catch (RuntimeException | InvalidArgumentException $error) {
             Flash::put('error', $error->getMessage());
             Response::redirect($back);

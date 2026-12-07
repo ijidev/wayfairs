@@ -31,6 +31,11 @@ final class KycService
                 throw new \RuntimeException('Complete every required KYC field.');
             }
         }
+        $country = strtoupper(trim((string) $input['country_code']));
+        $catalog = \function_exists('wayfairs_countries') ? \wayfairs_countries() : [];
+        if (preg_match('/^[A-Z]{2}$/', $country) !== 1 || ($catalog !== [] && !array_key_exists($country, $catalog))) {
+            throw new \RuntimeException('Choose a valid two-letter country.');
+        }
         $last4 = preg_replace('/[^0-9A-Za-z]/', '', (string) $input['id_last4']);
         if (strlen((string) $last4) < 4) {
             throw new \RuntimeException('Provide at least the last four characters of the identity document.');
@@ -40,7 +45,7 @@ final class KycService
             [
                 'pending',
                 (string) $input['date_of_birth'],
-                strtoupper(substr((string) $input['country_code'], 0, 2)),
+                $country,
                 (string) $input['address_line1'],
                 trim((string) ($input['address_line2'] ?? '')) ?: null,
                 (string) $input['city'],

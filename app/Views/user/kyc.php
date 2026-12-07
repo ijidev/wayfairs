@@ -8,6 +8,7 @@ $notice = trim((string) ($settings['site.kyc_notice'] ?? ''));
 $user = \Wayfairs\Core\Context::user() ?? [];
 $fullName = trim((string) ($user['first_name'] ?? '') . ' ' . (string) ($user['last_name'] ?? ''));
 $initials = mb_strtoupper(mb_substr((string) ($user['first_name'] ?? 'U'), 0, 1) . mb_substr((string) ($user['last_name'] ?? ''), 0, 1));
+$countries = wayfairs_countries();
 ?>
 <header class="page-header">
   <div class="page-heading"><span class="page-icon"><?= wayfairs_icon('verification') ?></span><div class="page-heading-copy"><span class="page-kicker">Account readiness</span><h1>Identity verification</h1><p>Submit the identity details we need to verify your account.</p></div></div>
@@ -39,7 +40,7 @@ $initials = mb_strtoupper(mb_substr((string) ($user['first_name'] ?? 'U'), 0, 1)
         <input type="hidden" name="_token" value="<?= e(wayfairs_csrf()) ?>" />
         <div class="form-grid">
           <label>Date of birth<input type="date" name="date_of_birth" value="<?= e((string) ($profile['date_of_birth'] ?? '')) ?>" required /></label>
-          <label>Country code<input class="uppercase-input" name="country_code" maxlength="2" value="<?= e((string) ($profile['country_code'] ?? '')) ?>" placeholder="US" required /><span class="field-hint">Two-letter ISO country code.</span></label>
+          <label>Country<?php if ($countries !== []): ?><select name="country_code" required><option value="">Select country or territory</option><?php foreach ($countries as $code => $name): ?><option value="<?= e($code) ?>" <?= (string) ($profile['country_code'] ?? '') === $code ? 'selected' : '' ?>><?= e($name) ?></option><?php endforeach; ?></select><?php else: ?><input class="uppercase-input" name="country_code" maxlength="2" value="<?= e((string) ($profile['country_code'] ?? '')) ?>" placeholder="US" required /><span class="field-hint">Two-letter ISO country code.</span><?php endif; ?></label>
         </div>
         <label>Residential address<input name="address_line1" maxlength="200" value="<?= e((string) ($profile['address_line1'] ?? '')) ?>" required /></label>
         <label>Address line 2 <span class="field-hint">Optional</span><input name="address_line2" maxlength="200" value="<?= e((string) ($profile['address_line2'] ?? '')) ?>" /></label>

@@ -41,7 +41,7 @@ $back = $isBill ? '/bills' : '/transfer';
     <div class="panel-head"><div><h2><?= $isBill ? 'Biller' : 'Beneficiary' ?></h2><p>Exactly as it will be sent.</p></div></div>
     <dl class="review-list">
       <div><dt><?= $isBill ? 'Biller name' : 'Account holder' ?></dt><dd><?= e((string) ($destination['beneficiary_name'] ?? '')) ?></dd></div>
-      <div><dt>Country</dt><dd><?= e($countryName) ?></dd></div>
+      <?php if ((string) ($destination['country_code'] ?? '') !== ''): ?><div><dt>Country</dt><dd><?= e($countryName) ?></dd></div><?php endif; ?>
       <div><dt><?= $isBill ? 'Biller bank' : 'Bank' ?></dt><dd><?= e((string) ($destination['bank_name'] ?? '')) ?></dd></div>
       <?php if (!empty($destination['bank_address'])): ?><div><dt>Bank address</dt><dd><?= e((string) $destination['bank_address']) ?></dd></div><?php endif; ?>
       <?php if (!empty($destination['beneficiary_address'])): ?><div><dt>Address</dt><dd><?= e((string) $destination['beneficiary_address']) ?></dd></div><?php endif; ?>
