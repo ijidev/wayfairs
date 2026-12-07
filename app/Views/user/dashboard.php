@@ -92,7 +92,7 @@ $fullName = trim((string) ($user['first_name'] ?? '') . ' ' . (string) ($user['l
       <div class="portfolio-total"><span><small>Total portfolio value</small><strong><?= $pricedAccounts > 0 ? e(wayfairs_amount($portfolioUsdMinor, 2, '$', 'USD')) : 'USD unavailable' ?></strong><em><?= $pricedAccounts === count($accounts) ? 'All currencies priced' : $pricedAccounts . ' of ' . count($accounts) . ' currencies priced' ?></em></span><span class="metric-icon"><?= wayfairs_icon('wallet') ?></span></div>
       <p class="field-hint"><?= e(wayfairs_rate_disclosure($activeRate)) ?>. USD values are estimates, not additional balances. Crypto market data by <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a>; fiat reference data by <a href="https://frankfurter.dev/" target="_blank" rel="noopener noreferrer">Frankfurter</a>.</p>
       <label for="currency-select">Balance card currency<select id="currency-select"><?php foreach ($accounts as $candidate): ?><option value="<?= e((string) $candidate['asset']['code']) ?>" <?= $candidate['asset']['code'] === $activeCode ? 'selected' : '' ?>><?= e((string) $candidate['asset']['code']) ?> · <?= e((string) $candidate['asset']['name']) ?></option><?php endforeach; ?></select></label>
-      <div class="card-action-row"><a class="btn" href="<?= e(wayfairs_url('/deposit')) ?>"><?= wayfairs_icon('deposit') ?> Deposit</a><a class="btn ghost" href="<?= e(wayfairs_url('/transfer')) ?>"><?= wayfairs_icon('transfer') ?> Transfer</a><a class="btn ghost" href="<?= e(wayfairs_url('/withdraw')) ?>"><?= wayfairs_icon('withdraw') ?> Withdraw</a></div>
+      <div class="card-action-row"><a class="btn" href="<?= e(wayfairs_url('/deposit')) ?>"><?= wayfairs_icon('deposit') ?> Deposit</a><a class="btn ghost" href="<?= e(wayfairs_url('/transfer')) ?>"><?= wayfairs_icon('transfer') ?> Transfer</a><a class="btn ghost" href="<?= e(wayfairs_url('/withdraw')) ?>"><?= wayfairs_icon('withdraw') ?> Withdraw</a><?php if (!empty($swapsEnabled)): ?><a class="btn ghost" href="<?= e(wayfairs_url('/swap')) ?>"><?= wayfairs_icon('layers') ?> Swap</a><?php endif; ?></div>
       <div class="form-divider"></div>
       <div class="panel-head">
         <div><h2>Your currencies</h2><p>Choose an account to open its full statement.</p></div>
@@ -132,6 +132,7 @@ $fullName = trim((string) ($user['first_name'] ?? '') . ' ' . (string) ($user['l
   <a class="quick-action" href="<?= e(wayfairs_url('/deposit')) ?>"><span class="icon-wrap"><?= wayfairs_icon('deposit') ?></span><span>Deposit</span></a>
   <a class="quick-action" href="<?= e(wayfairs_url('/withdraw')) ?>"><span class="icon-wrap"><?= wayfairs_icon('withdraw') ?></span><span>Withdraw</span></a>
   <a class="quick-action" href="<?= e(wayfairs_url('/transfer')) ?>"><span class="icon-wrap"><?= wayfairs_icon('transfer') ?></span><span>Send money</span></a>
+  <?php if (!empty($swapsEnabled)): ?><a class="quick-action" href="<?= e(wayfairs_url('/swap')) ?>"><span class="icon-wrap"><?= wayfairs_icon('layers') ?></span><span>Swap currencies</span></a><?php endif; ?>
   <a class="quick-action" href="<?= e(wayfairs_url('/invoices')) ?>"><span class="icon-wrap"><?= wayfairs_icon('invoice') ?></span><span>Invoices</span></a>
 </nav>
 
@@ -148,6 +149,13 @@ $fullName = trim((string) ($user['first_name'] ?? '') . ' ' . (string) ($user['l
       <span class="utility-copy"><strong>Book a flight</strong><small>Tell us where and when you want to travel. We confirm availability and price before anything is booked.</small></span>
       <span class="transaction-arrow"><?= wayfairs_icon('arrow-right') ?></span>
     </a>
+    <?php if (!empty($swapsEnabled)): ?>
+      <a class="utility-card" href="<?= e(wayfairs_url('/swap')) ?>">
+        <span class="icon-wrap"><?= wayfairs_icon('layers') ?></span>
+        <span class="utility-copy"><strong>Swap currencies</strong><small>Convert a balance from one currency to another at the current market rate.</small></span>
+        <span class="transaction-arrow"><?= wayfairs_icon('arrow-right') ?></span>
+      </a>
+    <?php endif; ?>
   </div>
 </section>
 

@@ -177,7 +177,7 @@ return function (Router $router, Database $database): void {
     }, 'auth', true);
 
     // ---- customer dashboard ----
-    $router->get('/dashboard', static function () use ($page, $banking, $ledger, $database, $accountRows, $me, $restrictions, $kyc, $rates): void {
+    $router->get('/dashboard', static function () use ($page, $banking, $ledger, $database, $accountRows, $me, $restrictions, $kyc, $rates, $swaps): void {
         $user = $me();
         $accounts = $accountRows($banking, $ledger, $database, (string) $user['id']);
         $page('user/dashboard', [
@@ -186,6 +186,7 @@ return function (Router $router, Database $database): void {
             'restrictions' => $restrictions->active((string) $user['id']),
             'kyc' => $kyc->profile((string) $user['id']),
             'usdRates' => $rates->ratesForAssets($database->fetchAll('SELECT id, code, asset_type, usd_provider_reference FROM assets ORDER BY code')),
+            'swapsEnabled' => $swaps->isEnabled(),
         ]);
     }, 'auth');
 
@@ -626,9 +627,10 @@ return function (Router $router, Database $database): void {
         ]);
     }, 'auth');
 
-    $router->get('/utilities', static function () use ($page, $database): void {
+    $router->get('/utilities', static function () use ($page, $database, $swaps): void {
         $page('user/utilities', [
             'bankTransfersEnabled' => Features::enabled($database, Features::BANK_TRANSFERS),
+            'swapsEnabled' => $swaps->isEnabled(),
         ]);
     }, 'auth');
 

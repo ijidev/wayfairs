@@ -13,6 +13,7 @@ use Wayfairs\Core\Database;
 final class Features
 {
     public const BANK_TRANSFERS = 'feature.bank_transfers';
+    public const CURRENCY_SWAPS = 'swap.enabled';
 
     public static function enabled(Database $database, string $key): bool
     {

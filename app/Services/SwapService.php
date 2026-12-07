@@ -23,8 +23,7 @@ final class SwapService
 
     public function isEnabled(): bool
     {
-        $row = $this->database->fetchOne("SELECT setting_value FROM site_settings WHERE setting_key = 'swap.enabled'");
-        return $row !== null && (string) $row['setting_value'] === '1';
+        return Features::enabled($this->database, Features::CURRENCY_SWAPS);
     }
 
     public function feePercent(): float

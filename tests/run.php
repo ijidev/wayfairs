@@ -117,6 +117,13 @@ $routesSource = (string) file_get_contents($projectRoot . '/app/routes.php');
 $check('local transfer country is taken from the customer profile server-side', str_contains($routesSource, "SELECT country_code FROM kyc_profiles WHERE user_id = ?") && str_contains($routesSource, "\$input['country_code'] = \$country"));
 $check('local transfer ignores international-only fields server-side', str_contains($routesSource, "\$input['routing_code'] = ''") && str_contains($routesSource, "\$input['bank_address'] = ''"));
 
+// Currency swaps are an administrator switch; the overview page must surface the
+// option once it is on and hide it while it is off.
+$dashboardView = (string) file_get_contents($projectRoot . '/app/Views/user/dashboard.php');
+$check('overview links to swaps when the switch is on', substr_count($dashboardView, 'wayfairs_url(\'/swap\')') === 3 && substr_count($dashboardView, 'empty($swapsEnabled)') === 3);
+$check('overview reads the swap switch server-side', str_contains($routesSource, "'swapsEnabled' => \$swaps->isEnabled()"));
+$check('currency swap switch has a single source of truth', str_contains((string) file_get_contents($projectRoot . '/app/Services/Features.php'), "CURRENCY_SWAPS = 'swap.enabled'"));
+
 $database = new Database(['driver' => 'sqlite', 'path' => $directory . '/test.sqlite']);
 $applied = (new Migrator($database))->migrate();
 $check('migrations apply once', $applied === ['001_core', '002_asset_deposit_details', '003_bank_transfers_and_usd_rates', '004_bill_payments_and_open_limits', '005_flight_requests', '006_beneficiaries', '007_otp_and_email', '008_professional_emails', '010_swaps', '011_password_reset_and_pin', '012_neutral_descriptions', '013_user_deletion_and_otp_ttl', '014_deposit_receipts']);

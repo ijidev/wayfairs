@@ -418,3 +418,19 @@ Date: 2026-12-07
 - KYC submission now rejects anything that is not a recognised two-letter
   country, and the KYC form asks with a country selector instead of a free-text
   code field. This stops new bad values while existing profiles keep working.
+
+## WDR-030 — Currency swaps appear on the customer overview
+
+Date: 2026-12-07
+
+- The administrator switch for currency swaps worked, but a customer could only
+  reach the swap page through Utilities. Nothing on the overview page pointed to
+  it, so enabling the switch looked like it had done nothing.
+- The overview now shows a Swap action beside Deposit, Transfer, and Withdraw,
+  a "Swap currencies" quick action, and a swap card in the Utilities section.
+  Each appears only while `swap.enabled` is on, so the page never advertises a
+  feature the account cannot use. Utilities keeps its card but labels it
+  unavailable when the switch is off.
+- `SwapService::isEnabled()` and the overview route read the same switch through
+  `Features::CURRENCY_SWAPS`, so the admin setting and the customer view cannot
+  disagree.
