@@ -206,8 +206,13 @@ final class Migrator
             }
             $buffer .= $line . "\n";
             $candidate = rtrim($buffer);
-            // Trigger bodies contain semicolons; keep them whole until their END;.
-            $openTrigger = preg_match('/^CREATE\s+TRIGGER\b/i', $candidate) === 1 && preg_match('/\bEND;$/i', $candidate) !== 1;
+            // With the default delimiter a trigger body contains internal
+            // semicolons, so keep it whole until its END;. When the file sets a
+            // custom delimiter (DELIMITER $$), that delimiter already protects
+            // the body and the trigger closes on END$$.
+            $openTrigger = $delimiter === ';'
+                && preg_match('/^CREATE\s+TRIGGER\b/i', $candidate) === 1
+                && preg_match('/\bEND;$/i', $candidate) !== 1;
             if (!$openTrigger && $delimiter !== '' && str_ends_with($candidate, $delimiter)) {
                 $statement = trim(substr($candidate, 0, -strlen($delimiter)));
                 if ($statement !== '') {

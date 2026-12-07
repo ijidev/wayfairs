@@ -358,3 +358,19 @@ Date: 2026-11-24
   Security, because an administrator must not choose a customer's PIN.
 - Existing accounts are unchanged. Customers who have no PIN keep seeing the
   Security prompt before they can send money.
+
+## WDR-027 — MySQL DELIMITER triggers split correctly during install
+
+Date: 2026-12-07
+
+- First-run setup failed with "Migration contains an unterminated statement."
+  The splitter kept a trigger body open until `END;`, but `mysql/001_core.sql`
+  defines its triggers with `DELIMITER $$` and closes them with `END$$`, so the
+  buffer never closed and the whole file was rejected.
+- The trigger rule now applies only with the default `;` delimiter. When a file
+  sets a custom delimiter, that delimiter already protects internal semicolons
+  and the statement closes on it. SQLite's `END;` trigger handling is unchanged.
+- Regression coverage splits every SQLite and MySQL migration and asserts the
+  six MySQL trigger statements stay whole. The SQLite install path was already
+  exercised end to end; no local MySQL server was available to run the MySQL
+  installer, so that execution remains unverified here.

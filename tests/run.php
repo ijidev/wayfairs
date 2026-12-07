@@ -128,6 +128,26 @@ $committedMysql = (string) file_get_contents(WAYFAIRS_ROOT . '/database/mysql/wa
 $check('single MySQL install file matches the numbered migrations', $generatedMysql !== '' && $generatedMysql === $committedMysql);
 $check('migration runner ignores the consolidated install file', !in_array('wayfairs-install', array_map(static fn (string $file): string => pathinfo($file, PATHINFO_FILENAME), glob(WAYFAIRS_ROOT . '/database/mysql/[0-9][0-9][0-9]_*.sql') ?: []), true));
 
+// The installer runs the numbered files through the statement splitter. MySQL
+// triggers use DELIMITER $$ ... END$$, so every file must split cleanly instead
+// of leaving the buffer open and failing first-run setup with "unterminated".
+$splitStatements = new ReflectionMethod(\Wayfairs\Core\Migrator::class, 'splitStatements');
+$splitStatements->setAccessible(true);
+$splitProbe = new \Wayfairs\Core\Migrator(new Database(['driver' => 'sqlite', 'path' => $directory . '/split.sqlite']));
+$unsplittable = [];
+foreach (['sqlite', 'mysql'] as $migrationDriver) {
+    foreach (glob($projectRoot . '/database/' . $migrationDriver . '/[0-9][0-9][0-9]_*.sql') ?: [] as $migrationFile) {
+        try {
+            $splitStatements->invoke($splitProbe, (string) file_get_contents($migrationFile));
+        } catch (Throwable $error) {
+            $unsplittable[] = $migrationDriver . '/' . basename($migrationFile);
+        }
+    }
+}
+$mysqlCoreStatements = $splitStatements->invoke($splitProbe, (string) file_get_contents($projectRoot . '/database/mysql/001_core.sql'));
+$check('every migration splits into terminated statements', $unsplittable === []);
+$check('MySQL DELIMITER triggers stay whole', count(array_filter($mysqlCoreStatements, static fn (string $statement): bool => str_starts_with(strtoupper($statement), 'CREATE TRIGGER'))) === 6);
+
 // Hosted MySQL must stay importable on older cPanel/MariaDB servers.
 $portableSql = (string) file_get_contents(WAYFAIRS_ROOT . '/app/Core/Migrator.php');
 $fkIdColumns = [];
