@@ -8,6 +8,11 @@ $fiatAccounts = array_values(array_filter($accounts, static fn (array $account):
 $firstAccount = $fiatAccounts[0] ?? null;
 $firstAsset = $firstAccount['asset'] ?? null;
 $countries = wayfairs_countries();
+// The local route is a domestic payment, so the beneficiary country is the
+// customer's own verified country. It is never asked for on the form.
+$kycProfile = is_array($kyc ?? null) ? $kyc : [];
+$customerCountry = strtoupper(trim((string) ($kycProfile['country_code'] ?? '')));
+$customerCountryName = $customerCountry !== '' ? ($countries[$customerCountry] ?? $customerCountry) : '';
 $old = is_array($old ?? null) ? $old : [];
 $oldValue = static fn (string $key, string $default = ''): string => (string) ($old[$key] ?? $default);
 $route = $oldValue('transfer_route', 'iban') === 'local' ? 'local' : 'iban';
@@ -67,43 +72,42 @@ if (!array_key_exists($activePanel, $panels)) {
             <input type="radio" name="transfer_route" value="iban" <?= $route === 'iban' ? 'checked' : '' ?> <?= $disabled ?> />
             <span class="route-body">
               <span class="route-icon"><?= wayfairs_icon('globe') ?></span>
-              <span class="route-copy"><strong>International (IBAN)</strong><small>Use the beneficiary's IBAN, with a SWIFT/BIC where the payment crosses borders.</small></span>
+              <span class="route-copy"><strong>International account</strong><small>Use the beneficiary's account number. Add a SWIFT/BIC where the payment crosses borders.</small></span>
             </span>
           </label>
           <label class="route-option">
             <input type="radio" name="transfer_route" value="local" <?= $route === 'local' ? 'checked' : '' ?> <?= $disabled ?> />
             <span class="route-body">
               <span class="route-icon"><?= wayfairs_icon('building') ?></span>
-              <span class="route-copy"><strong>Local account number</strong><small>Use a domestic account number, with a routing, sort, or transit code where required.</small></span>
+              <span class="route-copy"><strong>Local account number</strong><small>A domestic account number. The country defaults to your account country<?= $customerCountryName !== '' ? ' (' . e($customerCountryName) . ')' : '' ?>.</small></span>
             </span>
           </label>
         </fieldset>
         <div class="form-grid route-fields" data-route-group="iban" <?= $route === 'iban' ? '' : 'hidden' ?>>
-          <label>IBAN<input class="uppercase-input" name="iban" id="transfer-iban" maxlength="48" placeholder="e.g. GB33BUKB20201555555555" autocomplete="off" value="<?= e($oldValue('iban')) ?>" <?= $disabled ?> /></label>
+          <label>Account Number <span class="field-hint">Account number or IBAN</span><input class="uppercase-input" name="iban" id="transfer-iban" placeholder="e.g. 1234567890" autocomplete="off" value="<?= e($oldValue('iban')) ?>" <?= $disabled ?> /></label>
           <label>SWIFT / BIC <span class="field-hint">Optional for some countries</span><input class="uppercase-input" name="swift_bic" id="transfer-swift" maxlength="11" placeholder="AAAABBCCDDD" autocomplete="off" value="<?= e($oldValue('swift_bic')) ?>" <?= $disabled ?> /></label>
         </div>
         <div class="form-grid route-fields" data-route-group="local" <?= $route === 'local' ? '' : 'hidden' ?>>
-          <label>Account number<input name="account_number" id="transfer-account" maxlength="40" inputmode="numeric" autocomplete="off" value="<?= e($oldValue('account_number')) ?>" <?= $disabled ?> /></label>
-          <label>Routing / sort / transit code <span class="field-hint">Optional</span><input name="routing_code" id="transfer-routing" maxlength="40" autocomplete="off" value="<?= e($oldValue('routing_code')) ?>" <?= $disabled ?> /></label>
+          <label>Account number<input name="account_number" id="transfer-account" maxlength="40" autocomplete="off" value="<?= e($oldValue('account_number')) ?>" <?= $disabled ?> /></label>
         </div>
         <noscript><style>[data-route-group]{display:grid!important}</style><p class="field-hint route-noscript-note">JavaScript is turned off, so both the IBAN and local account number fields are shown. Fill in the one your beneficiary's bank uses and leave the other empty.</p></noscript>
         <p class="notice brand" id="beneficiary-match" role="status" hidden></p>
 
         <div class="form-section-title"><span>3</span><div><strong>Beneficiary</strong><small>Enter the legal recipient details held by their bank.</small></div></div>
         <div class="form-grid">
-          <label>Beneficiary country<select name="country_code" id="transfer-country" required <?= $disabled ?>><option value="">Select country or territory</option><?php foreach ($countries as $code => $country): ?><option value="<?= e($code) ?>" <?= $oldValue('country_code') === $code ? 'selected' : '' ?>><?= e($country) ?></option><?php endforeach; ?></select></label>
-          <label>Account holder name<input name="beneficiary_name" id="transfer-beneficiary-name" maxlength="160" autocomplete="name" placeholder="Full legal name" value="<?= e($oldValue('beneficiary_name')) ?>" required <?= $disabled ?> /></label>
-          <label class="wide">Beneficiary address <span class="field-hint">Optional</span><input name="beneficiary_address" id="transfer-beneficiary-address" maxlength="300" autocomplete="street-address" placeholder="Street, city, postal code" value="<?= e($oldValue('beneficiary_address')) ?>" <?= $disabled ?> /></label>
+          <label data-route-only="iban" <?= $route === 'iban' ? '' : 'hidden' ?>>Beneficiary country<select name="country_code" id="transfer-country" <?= $route === 'iban' ? 'required' : '' ?> <?= $disabled ?>><option value="">Select country or territory</option><?php foreach ($countries as $code => $country): ?><option value="<?= e($code) ?>" <?= $oldValue('country_code') === $code ? 'selected' : '' ?>><?= e($country) ?></option><?php endforeach; ?></select></label>
+          <label>Account name<input name="beneficiary_name" id="transfer-beneficiary-name" maxlength="160" autocomplete="name" placeholder="Full legal name" value="<?= e($oldValue('beneficiary_name')) ?>" required <?= $disabled ?> /></label>
+          <label class="wide" data-route-only="iban" <?= $route === 'iban' ? '' : 'hidden' ?>>Beneficiary address <span class="field-hint">Optional</span><input name="beneficiary_address" id="transfer-beneficiary-address" maxlength="300" autocomplete="street-address" placeholder="Street, city, postal code" value="<?= e($oldValue('beneficiary_address')) ?>" <?= $disabled ?> /></label>
         </div>
         <div class="form-grid">
           <label>Bank name<input name="bank_name" id="transfer-bank-name" maxlength="160" autocomplete="organization" value="<?= e($oldValue('bank_name')) ?>" required <?= $disabled ?> /></label>
-          <label>Bank address <span class="field-hint">Optional</span><input name="bank_address" id="transfer-bank-address" maxlength="300" value="<?= e($oldValue('bank_address')) ?>" <?= $disabled ?> /></label>
+          <label data-route-only="iban" <?= $route === 'iban' ? '' : 'hidden' ?>>Bank address <span class="field-hint">Optional</span><input name="bank_address" id="transfer-bank-address" maxlength="300" value="<?= e($oldValue('bank_address')) ?>" <?= $disabled ?> /></label>
         </div>
 
         <div class="form-section-title"><span>4</span><div><strong>Remember this beneficiary</strong><small>Optional. Saved beneficiaries fill in automatically next time you enter their account number.</small></div></div>
         <label class="inline-check"><input type="checkbox" name="save_beneficiary" value="1" <?= $oldValue('save_beneficiary') === '1' ? 'checked' : '' ?> <?= $disabled ?> /> Save to my beneficiaries</label>
         <label>Nickname <span class="field-hint">Optional</span><input name="nickname" maxlength="80" placeholder="e.g. Landlord" value="<?= e($oldValue('nickname')) ?>" <?= $disabled ?> /></label>
-        <label>Remark <span class="field-hint">Optional</span><input name="remark" maxlength="500" placeholder="Payment purpose or a short note" value="<?= e($oldValue('remark')) ?>" <?= $disabled ?> /></label>
+        <label>Reference / remark <span class="field-hint">Optional</span><input name="remark" maxlength="500" placeholder="Payment purpose or a short note" value="<?= e($oldValue('remark')) ?>" <?= $disabled ?> /></label>
         <div class="receipt-footnote"><?= wayfairs_icon('security') ?><span>Your beneficiary's full bank details are stored securely and shown to you only in masked form.</span></div>
         <div class="form-actions"><button class="btn full" type="submit" <?= $disabled ?>><?= $verified ? 'Review transfer' : 'Verification required' ?> <?= wayfairs_icon('arrow-right', 'btn-icon') ?></button></div>
       </form>
@@ -129,7 +133,7 @@ if (!array_key_exists($activePanel, $panels)) {
         <div class="account-stack">
           <?php foreach ($beneficiaries as $beneficiary): ?>
             <div class="summary-line">
-              <span><strong><?= e((string) $beneficiary['nickname']) ?></strong><small><?= e((string) $beneficiary['bank_name']) ?> · <?= e($beneficiary['route'] === 'iban' ? 'IBAN' : 'Account') ?> ending <?= e((string) $beneficiary['identifier_last4']) ?> · <?= $beneficiary['scope'] === 'global' ? 'Wayfairs' : 'Saved by you' ?></small></span>
+              <span><strong><?= e((string) $beneficiary['nickname']) ?></strong><small><?= e((string) $beneficiary['bank_name']) ?> · <?= e($beneficiary['route'] === 'iban' ? 'International' : 'Local') ?> ending <?= e((string) $beneficiary['identifier_last4']) ?> · <?= $beneficiary['scope'] === 'global' ? 'Wayfairs' : 'Saved by you' ?></small></span>
               <?php if ($beneficiary['scope'] === 'user'): ?>
                 <form method="post" action="<?= e(wayfairs_url('/beneficiaries/' . $beneficiary['id'] . '/archive')) ?>"><input type="hidden" name="_token" value="<?= e(wayfairs_csrf()) ?>" /><button class="btn small ghost" type="submit">Remove</button></form>
               <?php endif; ?>
@@ -151,7 +155,7 @@ if (!array_key_exists($activePanel, $panels)) {
     <div class="table-wrap"><table><thead><tr><th>Nickname</th><th>Route</th><th>Account holder</th><th>Bank</th><th>Account</th><th>Scope</th><th>Action</th></tr></thead><tbody>
     <?php foreach ($beneficiaries as $beneficiary): ?><tr>
       <td><?= e((string) $beneficiary['nickname']) ?></td>
-      <td><?= e($beneficiary['route'] === 'iban' ? 'IBAN' : 'Local account') ?></td>
+      <td><?= e($beneficiary['route'] === 'iban' ? 'International account' : 'Local account') ?></td>
       <td><?= e((string) $beneficiary['beneficiary_name']) ?></td>
       <td><?= e((string) $beneficiary['bank_name']) ?></td>
       <td>…<?= e((string) $beneficiary['identifier_last4']) ?></td>
@@ -223,6 +227,7 @@ if (!array_key_exists($activePanel, $panels)) {
   var verified = <?= $verified ? 'true' : 'false' ?>;
   var routes = form.querySelectorAll('input[name="transfer_route"]');
   var groups = form.querySelectorAll('[data-route-group]');
+  var routeOnly = form.querySelectorAll('[data-route-only]');
   function selectedRoute() {
     var route = 'iban';
     routes.forEach(function (radio) { if (radio.checked) route = radio.value; });
@@ -237,6 +242,16 @@ if (!array_key_exists($activePanel, $panels)) {
         input.disabled = !active || !verified;
         input.required = active && verified && (route === 'iban' ? input.name === 'iban' : input.name === 'account_number');
         if (!active) input.value = '';
+      });
+    });
+    // Country and postal details belong to the international route. Local
+    // transfers use the customer's own verified country, set server-side.
+    routeOnly.forEach(function (label) {
+      var active = label.getAttribute('data-route-only') === route;
+      label.hidden = !active;
+      label.querySelectorAll('input, select, textarea').forEach(function (input) {
+        input.disabled = !active || !verified;
+        if (input.name === 'country_code') input.required = active && verified;
       });
     });
   }

@@ -17,7 +17,7 @@ $countries = wayfairs_countries();
       <input type="hidden" name="_token" value="<?= e(wayfairs_csrf()) ?>" />
       <div class="form-grid">
         <label>Nickname<input name="nickname" maxlength="80" placeholder="e.g. Head office rent" required /></label>
-        <label>Route<select name="route" id="beneficiary-route" required><option value="iban">IBAN (international)</option><option value="local">Local account number</option></select></label>
+        <label>Route<select name="route" id="beneficiary-route" required><option value="iban">International account (number or IBAN)</option><option value="local">Local account number</option></select></label>
         <label>Country<select name="country_code" required><option value="">Select country or territory</option><?php foreach ($countries as $code => $country): ?><option value="<?= e($code) ?>"><?= e($country) ?></option><?php endforeach; ?></select></label>
         <label>Account holder name<input name="beneficiary_name" maxlength="160" required /></label>
         <label>Bank name<input name="bank_name" maxlength="160" required /></label>
@@ -25,7 +25,7 @@ $countries = wayfairs_countries();
         <label class="wide">Beneficiary address <span class="field-hint">Optional</span><input name="beneficiary_address" maxlength="300" /></label>
       </div>
       <div class="form-grid route-fields" data-route-group="iban">
-        <label>IBAN<input class="uppercase-input" name="iban" maxlength="48" autocomplete="off" /></label>
+        <label>Account number / IBAN<input class="uppercase-input" name="iban" maxlength="48" autocomplete="off" /></label>
         <label>SWIFT / BIC <span class="field-hint">Optional</span><input class="uppercase-input" name="swift_bic" maxlength="11" autocomplete="off" /></label>
       </div>
       <div class="form-grid route-fields" data-route-group="local" hidden>

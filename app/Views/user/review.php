@@ -11,8 +11,10 @@ $destination = $preview['destination'];
 $countries = $countries ?? [];
 $countryName = $countries[(string) ($destination['country_code'] ?? '')] ?? (string) ($destination['country_code'] ?? '');
 $identifier = isset($destination['iban']) ? (string) $destination['iban'] : (string) ($destination['account_number'] ?? '');
-$identifierLabel = isset($destination['iban']) ? 'IBAN' : 'Account number';
-$identifierDisplay = isset($destination['iban']) ? trim(chunk_split($identifier, 4, ' ')) : $identifier;
+// International transfers now address a plain account number, not only an
+// IBAN, so the transfer review uses the customer-facing account number label.
+$identifierLabel = $isBill && isset($destination['iban']) ? 'IBAN' : 'Account number';
+$identifierDisplay = $isBill && isset($destination['iban']) ? trim(chunk_split($identifier, 4, ' ')) : $identifier;
 $saveAs = ($input['save_beneficiary'] ?? '') === '1' && !$isBill;
 $nickname = trim((string) ($input['nickname'] ?? '')) ?: (string) ($destination['beneficiary_name'] ?? '');
 $back = $isBill ? '/bills' : '/transfer';

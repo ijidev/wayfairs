@@ -374,3 +374,26 @@ Date: 2026-12-07
   six MySQL trigger statements stay whole. The SQLite install path was already
   exercised end to end; no local MySQL server was available to run the MySQL
   installer, so that execution remains unverified here.
+
+## WDR-028 — Local transfers use domestic fields and the customer's country
+
+Date: 2026-12-07
+
+- The user transfer form now shows exactly one set of banking fields per route.
+  A local transfer asks only for the account number, account name, bank name,
+  and an optional reference/remark. The routing/sort/transit field and the
+  beneficiary country, address, and bank address are not shown for local
+  transfers.
+- The local beneficiary country is not accepted from the browser. The review
+  route replaces it with the customer's verified KYC country
+  (`kyc_profiles.country_code`), so a local transfer is always domestic and a
+  posted country cannot override it. The review page still shows the resolved
+  country so the customer can check it.
+- The international route addresses a plain account number as well as an IBAN.
+  The field is labelled "Account Number", and validation no longer applies IBAN
+  structure or length rules. Pasted spacing and punctuation are still
+  normalised, and a 4–40 character sanity check remains so an empty or clearly
+  malformed identifier is caught before a request is created.
+- Existing saved and admin-published beneficiaries keep their stored route and
+  details. A local beneficiary that previously carried a routing code still
+  resolves; the transfer form simply no longer asks for or sends it.

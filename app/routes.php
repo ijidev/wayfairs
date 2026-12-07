@@ -348,13 +348,25 @@ return function (Router $router, Database $database): void {
         ]);
     }, 'auth');
 
-    $movementInput = static function (Request $request, string $kind): array {
+    $movementInput = static function (Request $request, string $kind, string $userId) use ($database): array {
         $fields = $kind === 'bill'
             ? ['biller_country', 'biller_name', 'biller_address', 'biller_bank', 'iban', 'account_number', 'routing_code', 'swift_bic', 'bill_reference', 'remark']
             : ['country_code', 'beneficiary_name', 'beneficiary_address', 'bank_name', 'bank_address', 'iban', 'account_number', 'routing_code', 'swift_bic', 'remark'];
         $input = [];
         foreach (array_merge($fields, ['asset_code', 'amount', 'transfer_route', 'save_beneficiary', 'nickname']) as $field) {
             $input[$field] = trim((string) $request->post($field, ''));
+        }
+        // A local transfer is domestic by definition, so its beneficiary country
+        // is the customer's verified country. The posted value is ignored, and
+        // fields that belong only to the international route are cleared so a
+        // stale or crafted request cannot store them.
+        if ($kind === 'transfer' && ($input['transfer_route'] ?? '') === 'local') {
+            $profile = $database->fetchOne('SELECT country_code FROM kyc_profiles WHERE user_id = ?', [$userId]);
+            $input['country_code'] = strtoupper(trim((string) ($profile['country_code'] ?? '')));
+            $input['routing_code'] = '';
+            $input['swift_bic'] = '';
+            $input['beneficiary_address'] = '';
+            $input['bank_address'] = '';
         }
         return $input;
     };
@@ -382,7 +394,7 @@ return function (Router $router, Database $database): void {
     $reviewMovement = static function (Request $request, string $kind) use ($banking, $movementInput, $movementDestination): never {
         $user = Context::user() ?? [];
         $back = $kind === 'bill' ? '/bills' : '/transfer';
-        $input = $movementInput($request, $kind);
+        $input = $movementInput($request, $kind, (string) $user['id']);
         Draft::put('form.' . $kind, $input);
         try {
             [$destination, $remark] = $movementDestination($input, $kind);

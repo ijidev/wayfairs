@@ -200,10 +200,13 @@ final class BankingService
 
         if ($route === 'iban') {
             if ($iban === '') {
-                throw new \RuntimeException('Enter the beneficiary IBAN.');
+                throw new \RuntimeException('Enter the beneficiary account number.');
             }
-            if (strlen($iban) < 15 || strlen($iban) > 34 || !preg_match('/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/', $iban)) {
-                throw new \RuntimeException('Check the IBAN. It should start with a two-letter country code, two check digits, then the account details.');
+            // The international route accepts a plain bank account number as
+            // well as an IBAN. US accounts are numbers, not IBANs, so applying
+            // IBAN structure here would reject valid beneficiaries.
+            if (strlen($iban) < 4 || strlen($iban) > 40) {
+                throw new \RuntimeException('Check the account number. It should be between 4 and 40 letters and digits.');
             }
             $clean['iban'] = $iban;
             $swift = $this->compact((string) ($destination['swift_bic'] ?? ''));

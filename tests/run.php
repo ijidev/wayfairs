@@ -110,6 +110,12 @@ $check('homepage omits implementation-only language', $leakedTerms === []);
 // A beneficiary bank is addressed either by IBAN or by local account number.
 $transferView = (string) file_get_contents($projectRoot . '/app/Views/user/transfer.php');
 $check('transfer form offers one banking route at a time', substr_count($transferView, 'data-route-group=') === 2 && str_contains($transferView, 'name="transfer_route"') && str_contains($transferView, '<noscript>'));
+$check('local transfer form asks only for account number, account name, bank name, and reference', !str_contains($transferView, 'name="routing_code"') && !str_contains($transferView, 'Routing / sort / transit') && str_contains($transferView, 'Reference / remark'));
+$check('local transfer country is not asked for on the form', substr_count($transferView, 'data-route-only="iban"') === 3 && str_contains($transferView, 'defaults to your account country'));
+$check('international transfer labels its identifier as Account Number', str_contains($transferView, 'Account Number <span class="field-hint">Account number or IBAN</span><input class="uppercase-input" name="iban"'));
+$routesSource = (string) file_get_contents($projectRoot . '/app/routes.php');
+$check('local transfer country is taken from the customer profile server-side', str_contains($routesSource, "SELECT country_code FROM kyc_profiles WHERE user_id = ?") && str_contains($routesSource, "\$input['country_code'] = strtoupper"));
+$check('local transfer ignores international-only fields server-side', str_contains($routesSource, "\$input['routing_code'] = ''") && str_contains($routesSource, "\$input['bank_address'] = ''"));
 
 $database = new Database(['driver' => 'sqlite', 'path' => $directory . '/test.sqlite']);
 $applied = (new Migrator($database))->migrate();
@@ -439,7 +445,9 @@ $check('bank transfer switch is off by default', !\Wayfairs\Services\Features::e
 $check('administrator switch turns bank transfers on', \Wayfairs\Services\Features::enabled($database, \Wayfairs\Services\Features::BANK_TRANSFERS));
 $check('this test server has the extensions needed to enable transfers', \Wayfairs\Core\Security::missingServerExtensions() === []);
 $check('bank transfer requires beneficiary banking details', $expectThrows(static fn () => $banking->submitBankTransfer((string) $alice['id'], 'EUR', '1000.00', ['country_code' => 'NG'], 'btok-0'), 'beneficiary'));
-$check('bank transfer rejects malformed IBAN', $expectThrows(static fn () => $banking->submitBankTransfer((string) $alice['id'], 'EUR', '1000.00', ['country_code' => 'GB', 'beneficiary_name' => 'Test Beneficiary', 'bank_name' => 'Test Bank', 'iban' => 'NOT-AN-IBAN'], 'btok-invalid'), 'IBAN'));
+$usInternational = $banking->cleanBankDestination(['country_code' => 'US', 'beneficiary_name' => 'US Beneficiary', 'bank_name' => 'US Bank', 'iban' => '1234-5678-9012'], 'iban');
+$check('international transfer accepts a US account number without IBAN rules', ($usInternational['iban'] ?? '') === '123456789012');
+$check('international transfer still requires an account identifier', $expectThrows(static fn () => $banking->cleanBankDestination(['country_code' => 'US', 'beneficiary_name' => 'No Account', 'bank_name' => 'US Bank'], 'iban'), 'account number'));
 $bankTransfer = $banking->submitBankTransfer((string) $alice['id'], 'EUR', '1000.00', [
     'country_code' => 'NG',
     'beneficiary_name' => 'Test Beneficiary',
@@ -524,7 +532,8 @@ $check('beneficiary lookup matches a spaced account number', $beneficiaries->fin
 $check('beneficiary lookup never returns the account number', !array_key_exists('account_number', $beneficiaries->findForUser((string) $bob['id'], 'local', '55667788') ?? []) && !array_key_exists('iban', $beneficiaries->findForUser((string) $bob['id'], 'local', '55667788') ?? []));
 $check('a near-miss account number does not match', $beneficiaries->findForUser((string) $bob['id'], 'local', '55667789') === null);
 $check('a duplicate admin beneficiary is refused', $expectThrows(static fn () => $beneficiaries->createGlobal(['route' => 'local', 'nickname' => 'Again', 'country_code' => 'GB', 'beneficiary_name' => 'Head Office Ltd', 'bank_name' => 'Test Bank', 'account_number' => '5566 7788'], $adminId), 'already saved'));
-$check('an invalid IBAN is refused for a published beneficiary', $expectThrows(static fn () => $beneficiaries->createGlobal(['route' => 'iban', 'nickname' => 'Bad', 'country_code' => 'DE', 'beneficiary_name' => 'Nobody', 'bank_name' => 'Test Bank', 'iban' => 'NOT-AN-IBAN'], $adminId), 'IBAN'));
+$usPayee = $beneficiaries->createGlobal(['route' => 'iban', 'nickname' => 'US Payee', 'country_code' => 'US', 'beneficiary_name' => 'US Payee', 'bank_name' => 'US Bank', 'iban' => '1234567890'], $adminId);
+$check('an international account number is accepted for a published beneficiary', $usPayee['identifier_last4'] === '7890');
 $beneficiaries->saveFromTransfer((string) $alice['id'], ['country_code' => 'GB', 'beneficiary_name' => 'Ada Savings', 'bank_name' => 'Saver Bank', 'iban' => 'GB33BUKB20201555555555'], 'iban', 'Savings');
 $beneficiaries->saveFromTransfer((string) $alice['id'], ['country_code' => 'GB', 'beneficiary_name' => 'Ada Savings', 'bank_name' => 'Saver Bank', 'iban' => 'GB33BUKB20201555555555'], 'iban', 'Savings');
 $check('saving the same beneficiary twice keeps one record', (int) $database->fetchOne("SELECT COUNT(*) AS n FROM saved_beneficiaries WHERE owner_key = ? AND scope = 'user'", [(string) $alice['id']])['n'] === 1);
