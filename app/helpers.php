@@ -42,6 +42,10 @@ function wayfairs_nav_active(string $path): bool
     if ($path === '/utilities' && in_array($current, ['/bills', '/flights'], true)) {
         return true;
     }
+    // A swap is reached from the overview, so keep that entry highlighted.
+    if ($path === '/dashboard' && str_starts_with($current, '/swap')) {
+        return true;
+    }
     return $path !== '/admin' && str_starts_with($current, rtrim($path, '/') . '/');
 }
 
@@ -194,6 +198,18 @@ function wayfairs_public_settings(): array
     $config = Config::instance();
     if (!$config->installed()) {
         return $cache;
+    }
+    // The administrator switches live in the same table as the public settings
+    // but are not public, so read them separately for navigation gating.
+    try {
+        $flags = Database::fromConfig($config)->fetchAll(
+            "SELECT setting_key, setting_value FROM site_settings WHERE setting_key IN ('swap.enabled')"
+        );
+        foreach ($flags as $row) {
+            $cache[(string) $row['setting_key']] = (string) $row['setting_value'];
+        }
+    } catch (Throwable) {
+        // Leave the flags unset; navigation then hides the gated entries.
     }
     try {
         foreach (Database::fromConfig($config)->fetchAll('SELECT setting_key, setting_value FROM site_settings WHERE is_public = 1') as $row) {

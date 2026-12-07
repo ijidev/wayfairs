@@ -434,3 +434,18 @@ Date: 2026-12-07
 - `SwapService::isEnabled()` and the overview route read the same switch through
   `Features::CURRENCY_SWAPS`, so the admin setting and the customer view cannot
   disagree.
+
+## WDR-031 — The mobile navigation offers swaps too
+
+Date: 2026-12-07
+
+- The swap entry added to the overview was reachable on a phone, but the mobile
+  menu and the sidebar still listed a fixed set of links, so the feature was
+  invisible to anyone navigating by menu.
+- The account layout now builds its link list from a feature flag: the swap entry
+  carries `swap.enabled` and is dropped while the switch is off. The same list
+  feeds the sidebar and the mobile menu, so the two can no longer differ.
+- `swap.enabled` is not a public setting, so the flag is read explicitly rather
+  than through the public settings cache.
+- Because a swap is reached from the overview, `/swap*` keeps Overview current in
+  the sidebar and the top bar.

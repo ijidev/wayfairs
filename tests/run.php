@@ -123,6 +123,10 @@ $dashboardView = (string) file_get_contents($projectRoot . '/app/Views/user/dash
 $check('overview links to swaps when the switch is on', substr_count($dashboardView, 'wayfairs_url(\'/swap\')') === 3 && substr_count($dashboardView, 'empty($swapsEnabled)') === 3);
 $check('overview reads the swap switch server-side', str_contains($routesSource, "'swapsEnabled' => \$swaps->isEnabled()"));
 $check('currency swap switch has a single source of truth', str_contains((string) file_get_contents($projectRoot . '/app/Services/Features.php'), "CURRENCY_SWAPS = 'swap.enabled'"));
+$layoutSource = (string) file_get_contents($projectRoot . '/app/Views/layouts/app.php');
+$check('navigation offers swaps only while the switch is on', str_contains($layoutSource, "'feature' => 'swap.enabled'") && substr_count($layoutSource, 'foreach ($visibleLinks as $link)') === 3 && str_contains($layoutSource, "\$publicSettings[\$link['feature']]"));
+$check('swap page keeps the overview entry highlighted', str_contains((string) file_get_contents($projectRoot . '/app/helpers.php'), "str_starts_with(\$current, '/swap')"));
+$check('navigation reads the swap flag even though it is not public', str_contains((string) file_get_contents($projectRoot . '/app/helpers.php'), "setting_key IN ('swap.enabled')"));
 
 $database = new Database(['driver' => 'sqlite', 'path' => $directory . '/test.sqlite']);
 $applied = (new Migrator($database))->migrate();

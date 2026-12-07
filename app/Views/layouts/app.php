@@ -18,17 +18,28 @@ $links = [
     ['path' => '/deposit', 'label' => 'Deposit', 'icon' => 'deposit'],
     ['path' => '/withdraw', 'label' => 'Withdraw', 'icon' => 'withdraw'],
     ['path' => '/transfer', 'label' => 'Transfer', 'icon' => 'transfer'],
+    ['path' => '/swap', 'label' => 'Swap currencies', 'icon' => 'layers', 'feature' => 'swap.enabled'],
     ['path' => '/invoices', 'label' => 'Invoices', 'icon' => 'invoice'],
     ['path' => '/utilities', 'label' => 'Utilities', 'icon' => 'layers'],
     ['path' => '/kyc', 'label' => 'Verification', 'icon' => 'verification'],
     ['path' => '/security', 'label' => 'Security', 'icon' => 'security'],
 ];
 $currentLabel = 'Overview';
-foreach ($links as $link) {
+$publicSettings = wayfairs_public_settings();
+$visibleLinks = array_values(array_filter(
+    $links,
+    static fn (array $link): bool => !isset($link['feature'])
+        || ($publicSettings[$link['feature']] ?? '0') === '1'
+));
+foreach ($visibleLinks as $link) {
     if (wayfairs_nav_active($link['path'])) {
         $currentLabel = $link['label'];
         break;
     }
+}
+// A swap is reached from the overview, so the overview stays current there.
+if (wayfairs_nav_active('/swap')) {
+    $currentLabel = 'Overview';
 }
 $footerMode = 'compact';
 ?>
@@ -53,7 +64,7 @@ $footerMode = 'compact';
     <div class="side-section">
       <p class="side-label">Your money</p>
       <nav class="side-nav" aria-label="Banking navigation">
-        <?php foreach ($links as $link): ?>
+        <?php foreach ($visibleLinks as $link): ?>
           <a class="side-link<?= wayfairs_nav_active($link['path']) ? ' active' : '' ?>" href="<?= e(wayfairs_url($link['path'])) ?>"<?= wayfairs_nav_active($link['path']) ? ' aria-current="page"' : '' ?>>
             <?= wayfairs_icon($link['icon']) ?><span><?= e($link['label']) ?></span>
           </a>
@@ -94,7 +105,7 @@ $footerMode = 'compact';
         <div class="mobile-menu-panel">
           <div class="user-chip"><span class="avatar"><?= e($initials ?: 'U') ?></span><span><strong><?= e($fullName ?: 'Account owner') ?></strong><small><?= e((string) ($user['email'] ?? '')) ?></small></span></div>
           <nav aria-label="Mobile banking navigation">
-            <?php foreach ($links as $link): ?>
+            <?php foreach ($visibleLinks as $link): ?>
               <a class="side-link<?= wayfairs_nav_active($link['path']) ? ' active' : '' ?>" href="<?= e(wayfairs_url($link['path'])) ?>"><?= wayfairs_icon($link['icon']) ?><span><?= e($link['label']) ?></span></a>
             <?php endforeach; ?>
           </nav>
